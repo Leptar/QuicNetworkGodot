@@ -132,7 +132,7 @@ bool QuicClient::connect_to_host(const String &ip, int port) {
     ngtcp2_addr_init(&path.remote, reinterpret_cast<const sockaddr*>(&remote_addr), remote_len);
 
     ngtcp2_tstamp ts = static_cast<ngtcp2_tstamp>(Time::get_singleton()->get_ticks_usec()) * 1000;
-    connection = std::make_shared<QuicConnection>(
+    connection = std::make_shared<quicnet::QuicConnection>(
         false,
         ssl_ctx,
         dcid,

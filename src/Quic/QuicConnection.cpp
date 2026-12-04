@@ -5,10 +5,9 @@
 #include <cstring>
 #include <iostream>
 
-#include "godot_cpp/variant/utility_functions.hpp"
 #include "openssl/rand.h"
 
-namespace godot {
+namespace quicnet {
 
 ngtcp2_conn *QuicConnection::cb_get_conn(ngtcp2_crypto_conn_ref *conn_ref) {
     QuicConnection *conn = static_cast<QuicConnection *>(conn_ref->user_data);
@@ -81,7 +80,8 @@ QuicConnection::QuicConnection(bool p_is_server, SSL_CTX *ssl_ctx,
                                ngtcp2_tstamp initial_ts,
                                TransmitCallback transmit_cb,
                                PacketReceivedCallback receive_cb,
-                               HandshakeCompletedCallback handshake_cb)
+                               HandshakeCompletedCallback handshake_cb,
+                               LogCallback log_cb)
     : is_server(p_is_server), cb_transmit(transmit_cb),
       cb_packet_received(receive_cb), custom_cb_handshake_completed(handshake_cb)
 {
@@ -105,6 +105,7 @@ QuicConnection::QuicConnection(bool p_is_server, SSL_CTX *ssl_ctx,
     callbacks.recv_stream_data = cb_recv_stream_data;
     callbacks.recv_datagram = cb_recv_datagram; // Callback activé pour les datagrammes
 
+    cb_log = std::move(log_cb);
     // Côté Client, un callback supplémentaire est requis pour le vol Initial
     if (!is_server) {
         callbacks.client_initial = ngtcp2_crypto_client_initial_cb;
@@ -168,9 +169,9 @@ void QuicConnection::process_datagram(const ngtcp2_path &path, const uint8_t *da
     int rv = ngtcp2_conn_read_pkt(connection, &path, &pi, data, datalen, ts);
     if (rv != 0) {
         if (rv == NGTCP2_ERR_DRAINING) {
-            UtilityFunctions::print("[QUIC] (CONNECTION_CLOSE) recue du pair. Fermeture.");
+            log(true, "[QUIC] (CONNECTION_CLOSE) recue du pair. Fermeture.");
         } else {
-            UtilityFunctions::printerr("[QUIC] Erreur fatale ngtcp2_conn_read_pkt : ", rv, " (", ngtcp2_strerror(rv), ")");
+            log(true, "[QUIC] Erreur fatale ngtcp2_conn_read_pkt : " + std::to_string(rv) + " (" + ngtcp2_strerror(rv) + ")");
         }
         connection_closed = true;
         return;
@@ -178,7 +179,7 @@ void QuicConnection::process_datagram(const ngtcp2_path &path, const uint8_t *da
 
     // Double vérification : si le paquet contenait une trame CONNECTION_CLOSE, ngtcp2 entre en mode "draining"
     if (ngtcp2_conn_in_draining_period(connection)) {
-        UtilityFunctions::print("[QUIC] Connexion en periode de draining (fermee par le pair).");
+        log(true, "[QUIC] Connexion en periode de draining (fermee par le pair).");
         connection_closed = true;
     }
 }
@@ -215,8 +216,8 @@ void QuicConnection::send_packet(int channel_id, const uint8_t *data, size_t len
             // Ni le client ni le serveur n'ont encore ouvert de stream pour ce channel_id
             int rv = ngtcp2_conn_open_bidi_stream(connection, &stream_id, nullptr);
             if (rv != 0) {
-                UtilityFunctions::printerr("[QUIC] Impossible d'ouvrir un stream pour le canal ",
-                                                    channel_id, " : ", ngtcp2_strerror(rv));
+                log(true, "[QUIC] Impossible d'ouvrir un stream pour le canal " +
+                                                    std::to_string(channel_id) + " : " + ngtcp2_strerror(rv));
                 return;
             }
             channel_to_stream[channel_id] = stream_id;
@@ -327,7 +328,7 @@ void QuicConnection::handle_expiry(ngtcp2_tstamp ts) {
     if (!is_closed()) {
         int rv = ngtcp2_conn_handle_expiry(connection, ts);
         if (rv != 0) {
-            UtilityFunctions::print("[QUIC] Connexion expiree (Timeout) : ", ngtcp2_strerror(rv));
+            log(true, std::string("[QUIC] Connexion expiree (Timeout) : ") + ngtcp2_strerror(rv));
             connection_closed = true;
         }
     }

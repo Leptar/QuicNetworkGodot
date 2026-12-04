@@ -30,7 +30,7 @@ namespace godot {
 
         // Les deux tables de routage croisées
         // API Godot : Peer ID -> Machine à états QUIC
-        std::unordered_map<int, std::shared_ptr<QuicConnection>> peers;
+        std::unordered_map<int, std::shared_ptr<quicnet::QuicConnection>> peers;
 
         // réseau UDP : Connection ID (converti en std::string) -> Peer ID
         std::unordered_map<std::string, int> cid_to_peer;

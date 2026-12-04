@@ -246,7 +246,7 @@ void QuicServer::_process(double delta) {
                 scid.datalen = 16;
                 RAND_bytes(scid.data, scid.datalen);
 
-                auto new_conn = std::make_shared<QuicConnection>(
+                auto new_conn = std::make_shared<quicnet::QuicConnection>(
                     true, ssl_ctx, hd.scid, scid, hd.dcid, path, ts,
                     [this](const uint8_t *d, size_t l, const ngtcp2_path &p) { this->on_transmit(d, l, p); },
                     [this, new_peer_id](int ch_id, const uint8_t *d, size_t l, bool r) { this->on_packet_received(new_peer_id, ch_id, d, l, r); },

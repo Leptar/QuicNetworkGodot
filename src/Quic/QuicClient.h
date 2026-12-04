@@ -26,7 +26,7 @@ namespace godot {
         // Le contexte TLS client réutilisable
         SSL_CTX *ssl_ctx = nullptr;
 
-        std::shared_ptr<QuicConnection> connection;
+        std::shared_ptr<quicnet::QuicConnection> connection;
 
         bool init_ssl_ctx();
 
