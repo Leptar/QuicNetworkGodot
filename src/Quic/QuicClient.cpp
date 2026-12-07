@@ -32,14 +32,14 @@ void QuicClient::_bind_methods() {
 
 
 QuicClient::QuicClient() {
-    // debug C++ sous Windows
+    /*// debug C++ sous Windows
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
     AllocConsole();
     FILE* fp;
     freopen_s(&fp, "CONOUT$", "w", stdout);
     freopen_s(&fp, "CONOUT$", "w", stderr);
-#endif
+#endif*/
 }
 
 QuicClient::~QuicClient() {
