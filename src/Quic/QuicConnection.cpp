@@ -127,8 +127,8 @@ QuicConnection::QuicConnection(bool p_is_server, SSL_CTX *ssl_ctx,
     params.initial_max_stream_data_bidi_remote = 256 * 1024;
     params.initial_max_stream_data_uni = 256 * 1024;
 
-    // 1000 taille min pour initial
-    params.max_datagram_frame_size = 1000;
+    // taille recommandé par la rfc 9221.2.transport_Parameter
+    params.max_datagram_frame_size = 65535;
 
     if (is_server) {
         params.original_dcid = original_dcid; // DCID original du client
@@ -261,7 +261,7 @@ void QuicConnection::send_packet(int channel_id, const uint8_t *data, size_t len
         }
     } else {
         // unreliable : Framing Applicatif
-        if (len + 1 > 1150) return; // Sécurité : dépassement de la MTU théorique
+        if (len + 1 > MAX_DATAGRAM_PAYLOAD) return; // Sécurité : dépassement de la MTU théorique
 
         std::vector<uint8_t> datagram_payload(len + 1);
         datagram_payload[0] = static_cast<uint8_t>(channel_id); // 1er octet = Canal

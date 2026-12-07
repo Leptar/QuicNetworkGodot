@@ -73,6 +73,9 @@ namespace quicnet {
         static int custom_recv_crypto_data_cb(ngtcp2_conn *conn, ngtcp2_encryption_level level, uint64_t offset, const uint8_t *data, size_t datalen, void *user_data);
 
     public:
+        static constexpr size_t MAX_DATAGRAM_PAYLOAD = 1150;
+        size_t get_max_datagram_payload() const { return MAX_DATAGRAM_PAYLOAD; }
+
         // cycle de vie
         // Le constructeur prend le rôle (serveur/client), le contexte TLS pré-initialisé par le parent,
         // les IDs de connexion (CID), le chemin réseau abstrait, et les trois délégués.
