@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 
+#include "QuicClientCore.h"
 #include "QuicConnection.h"
 #include "../network/Socket.h"
 
@@ -18,22 +19,7 @@ namespace godot {
     class QuicClient : public Node {
         GDCLASS(QuicClient, Node)
 
-    private:
-        Socket socket;
-        std::string target_ip;
-        uint16_t target_port = 0;
-
-        // Le contexte TLS client réutilisable
-        SSL_CTX *ssl_ctx = nullptr;
-
-        std::shared_ptr<quicnet::QuicConnection> connection;
-
-        bool init_ssl_ctx();
-
-        // Les fonctions qui seront passées en délégués à QuicConnection
-        void on_transmit(const uint8_t *data, size_t len, const ngtcp2_path &path);
-        void on_packet_received(int channel_id, const uint8_t *data, size_t len, bool reliable);
-        void on_handshake_completed();
+        quicnet::QuicClientCore core;
 
     protected:
         static void _bind_methods();
