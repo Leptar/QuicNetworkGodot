@@ -35,12 +35,12 @@ void QuicServer::_bind_methods() {
 }
 
 QuicServer::QuicServer() {
-#if defined(_WIN32)
+/*#if defined(_WIN32)
     AllocConsole();
     FILE* fp;
     freopen_s(&fp, "CONOUT$", "w", stdout);
     freopen_s(&fp, "CONOUT$", "w", stderr);
-#endif
+#endif*/
 }
 
 QuicServer::~QuicServer() {
