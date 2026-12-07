@@ -57,7 +57,7 @@ int QuicConnection::cb_recv_stream_data(ngtcp2_conn *conn, uint32_t flags, int64
 
         if (body_len >= 1 && c->cb_packet_received) {
             int channel_id = static_cast<int>(buffer[offset_read + 4]);
-            const uint8_t *payload = data + 1;
+            const uint8_t *payload = buffer.data() + offset_read + 5;
             size_t payload_len = datalen - 1;
 
             c->cb_packet_received(channel_id, payload, payload_len, true);
