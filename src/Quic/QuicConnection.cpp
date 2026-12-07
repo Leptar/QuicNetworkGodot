@@ -38,13 +38,38 @@ int QuicConnection::cb_recv_stream_data(ngtcp2_conn *conn, uint32_t flags, int64
                                         uint64_t offset, const uint8_t *data, size_t datalen,
                                         void *user_data, void *stream_user_data) {
     QuicConnection *c = static_cast<QuicConnection *>(user_data);
-    if (datalen > 0 && c->cb_packet_received) {
-        int channel_id = static_cast<int>(data[0]);
-        const uint8_t *payload = data + 1;
-        size_t payload_len = datalen - 1;
+    if (datalen == 0) return 0;
 
-        c->cb_packet_received(channel_id, payload, payload_len, true);
+    auto &buffer = c->recv_stream_buffers[stream_id];
+    buffer.insert(buffer.end(), data, data + datalen);
+
+    size_t offset_read = 0;
+    while (buffer.size() - offset_read >= 4) {
+        uint32_t body_len =
+            static_cast<uint32_t>(buffer[offset_read]) |
+            (static_cast<uint32_t>(buffer[offset_read + 1]) << 8) |
+            (static_cast<uint32_t>(buffer[offset_read + 2]) << 16) |
+            (static_cast<uint32_t>(buffer[offset_read + 3]) << 24);
+
+        if (buffer.size() - offset_read < 4 + body_len) {
+            break; // msg incomplet : wait
+        }
+
+        if (body_len >= 1 && c->cb_packet_received) {
+            int channel_id = static_cast<int>(buffer[offset_read + 4]);
+            const uint8_t *payload = data + 1;
+            size_t payload_len = datalen - 1;
+
+            c->cb_packet_received(channel_id, payload, payload_len, true);
+        }
+
+        offset_read += 4 + body_len;
     }
+
+    if (offset_read > 0) {
+        buffer.erase(buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(offset_read));
+    }
+
     return 0;
 }
 
@@ -193,6 +218,41 @@ void QuicConnection::write_packets(ngtcp2_tstamp ts) {
     ngtcp2_pkt_info pi;
     memset(&pi, 0, sizeof(pi));
 
+
+    for (auto it = pending_streams.begin(); it != pending_streams.end(); ) {
+        int64_t stream_id = it->first;
+        auto &buf = it->second;
+
+        while (!buf.empty()) {
+            ngtcp2_vec vec{ buf.data(), buf.size() };
+            ngtcp2_ssize pdatalen = 0;
+
+            ngtcp2_ssize nwrite = ngtcp2_conn_writev_stream(
+                connection, &ps.path, &pi, out_buf, sizeof(out_buf), &pdatalen,
+                NGTCP2_WRITE_STREAM_FLAG_NONE, stream_id, &vec, 1, ts);
+
+            if (nwrite <= 0) {
+                break; // coongestion pleine = prochain poll()
+            }
+
+            cb_transmit(out_buf, static_cast<size_t>(nwrite), ps.path);
+
+            if (pdatalen > 0) {
+                buf.erase(buf.begin(), buf.begin() + pdatalen);
+            } else {
+                // paquet de contrôle écrit sans consommer le stream.
+                // break pour eviter une boucle infini
+                break;
+            }
+        }
+
+        if (buf.empty()) {
+            it = pending_streams.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
     while (true) {
         ngtcp2_ssize nwrite = ngtcp2_conn_write_pkt(connection, &ps.path, &pi, out_buf, sizeof(out_buf), ts);
         if (nwrite <= 0) {
@@ -224,41 +284,22 @@ void QuicConnection::send_packet(int channel_id, const uint8_t *data, size_t len
         }
 
         // On préfixe le payload avec 1 octet pour le channel_id (comme en unreliable)
-        std::vector<uint8_t> stream_payload(len + 1);
-        stream_payload[0] = static_cast<uint8_t>(channel_id);
-        std::memcpy(stream_payload.data() + 1, data, len);
+        // p = [uint32_t body_len LE][uint8_t channel_id][payload]
+        uint32_t body_len = static_cast<uint32_t>(len + 1);
+        std::vector<uint8_t> framed(4 + body_len);
 
-        ngtcp2_vec vec;
-        vec.base = stream_payload.data();
-        vec.len = stream_payload.size();
+        framed[0] = static_cast<uint8_t>(body_len & 0xFF);
+        framed[1] = static_cast<uint8_t>((body_len >> 8) & 0xFF);
+        framed[2] = static_cast<uint8_t>((body_len >> 16) & 0xFF);
+        framed[3] = static_cast<uint8_t>((body_len >> 24) & 0xFF);
 
-        uint8_t out_buf[1250];
-        ngtcp2_path_storage ps;
-        ngtcp2_path_storage_zero(&ps);
-        ngtcp2_pkt_info pi;
-        memset(&pi, 0, sizeof(pi));
-
-        while (vec.len > 0) {
-            ngtcp2_ssize pdatalen = 0;
-            ngtcp2_ssize nwrite = ngtcp2_conn_writev_stream(
-                connection, &ps.path, &pi, out_buf, sizeof(out_buf), &pdatalen,
-                NGTCP2_WRITE_STREAM_FLAG_NONE, stream_id, &vec, 1, ts);
-
-            if (nwrite <= 0) {
-                break;
-            }
-
-            if (cb_transmit) {
-                cb_transmit(out_buf, static_cast<size_t>(nwrite), ps.path);
-            }
-
-            if (pdatalen > 0) {
-                vec.base += pdatalen;
-                vec.len -= pdatalen;
-            } else {
-                break;
-            }
+        framed[4] = static_cast<uint8_t>(channel_id);
+        if (len > 0) {
+            std::memcpy(framed.data() + 5, data, len);
         }
+
+        auto &queue = pending_streams[stream_id];
+        queue.insert(queue.end(), framed.begin(), framed.end());
     } else {
         // unreliable : Framing Applicatif
         if (len + 1 > MAX_DATAGRAM_PAYLOAD) return; // Sécurité : dépassement de la MTU théorique

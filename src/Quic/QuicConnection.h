@@ -34,6 +34,12 @@ namespace quicnet {
         bool is_server;
         bool connection_closed = false;
 
+        // data fiables en attente d'envoi par stream_id (gère la congestion)
+        std::unordered_map<int64_t, std::vector<uint8_t>> pending_streams;
+
+        // Buffer de réassemblage des messages entrants par stream_id
+        std::unordered_map<int64_t, std::vector<uint8_t>> recv_stream_buffers;
+
         // Table associant un channel_id logique Godot à un stream_id QUIC ouvert localement
         std::unordered_map<int, int64_t> channel_to_stream;
 
