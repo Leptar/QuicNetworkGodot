@@ -112,4 +112,4 @@ namespace quicnet {
         bool is_closed() const;
     };
 
-} // namespace godot
+} // namespace quicnet

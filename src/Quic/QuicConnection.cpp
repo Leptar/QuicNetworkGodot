@@ -338,4 +338,4 @@ bool QuicConnection::is_closed() const {
     return connection == nullptr || connection_closed;
 }
 
-} // namespace godot
+} // namespace quicnet
