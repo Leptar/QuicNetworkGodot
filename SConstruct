@@ -4,49 +4,15 @@ import sys
 
 env = SConscript("godot-cpp/SConstruct")
 
-env.Append(CPPDEFINES=["NGTCP2_STATICLIB"])
-
-env.Append(CPPPATH=[
-    "thirdparty/boringssl/include",
-    "thirdparty/ngtcp2/lib/includes",
-    "thirdparty/ngtcp2/crypto/includes",
-    "thirdparty/ngtcp2/build_win/lib/includes",
-    "thirdparty/ngtcp2/build_linux/lib/includes"
-])
-
-
-# Branchement conditionnel selon la plateforme d'export
-if env["platform"] == "windows":
-    env.Append(LIBPATH=[
-        "thirdparty/boringssl/build_win/Release",
-        "thirdparty/ngtcp2/build_win/lib/Release",
-        "thirdparty/ngtcp2/build_win/crypto/boringssl/Release"
-    ])
-    env.Append(LIBS=[
-        "ngtcp2_crypto_boringssl",
-        "ngtcp2",
-        "ssl",
-        "crypto",
-        "ws2_32",
-        "advapi32",
-        "crypt32"
-    ])
-elif env["platform"] in ["linux", "linuxbsd"]:
-    env.Append(LIBPATH=[
-        "thirdparty/boringssl/build_linux",               # Correspond à ton précédent 'ls'
-        "thirdparty/ngtcp2/build_linux/lib",              # Emplacement standard de libngtcp2.a
-        "thirdparty/ngtcp2/build_linux/crypto/boringssl"  # Emplacement standard du pont crypto
-    ])
-    env.Append(LIBS=[
-        "ngtcp2_crypto_boringssl",
-        "ngtcp2",
-        "ssl",
-        "crypto",
-        "pthread" # Requis sous Linux pour les opérations multithreadées de BoringSSL
-    ])
+quic_sources = SConscript(
+    "thirdparty/QuicNet/SConscript",
+    variant_dir="build/thirdparty/QuicNet",
+    duplicate=0,
+    exports="env",
+)
 
 env.Append(CPPPATH=["src/"])
-sources = Glob("src/*.cpp") + Glob("src/*/*.cpp")
+sources = Glob("src/*.cpp") + Glob("src/*/*.cpp") + quic_sources
 
 # Compilation de la bibliothèque partagée (gère automatiquement l'extension .so ou .dll)
 library = env.SharedLibrary(

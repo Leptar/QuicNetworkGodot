@@ -11,9 +11,7 @@
 #include <memory>
 #include <string>
 
-#include "QuicClientCore.h"
-#include "QuicConnection.h"
-#include "../network/Socket.h"
+#include <quicnet/QuicClientCore.h>
 
 namespace godot {
     class QuicClient : public Node {

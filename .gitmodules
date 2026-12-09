@@ -2,11 +2,7 @@
 	path = godot-cpp
 	url = https://github.com/godotengine/godot-cpp
 	branch = 4.5
-[submodule "thirdparty/boringssl"]
-	path = thirdparty/boringssl
-	url = https://github.com/google/boringssl.git
-	ignore = untracked
-[submodule "thirdparty/ngtcp2"]
-	path = thirdparty/ngtcp2
-	url = https://github.com/ngtcp2/ngtcp2.git
-	ignore = untracked
+[submodule "thirdparty/QuicNet"]
+	path = thirdparty/QuicNet
+	url = https://github.com/Leptar/QuicNet.git
+	branch = dev

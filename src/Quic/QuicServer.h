@@ -12,9 +12,7 @@
 #include <memory>
 #include <string>
 
-#include "QuicConnection.h"
-#include "QuicServerCore.h"
-#include "../network/Socket.h"
+#include <quicnet/QuicServerCore.h>
 
 namespace godot {
     class QuicServer : public Node {
